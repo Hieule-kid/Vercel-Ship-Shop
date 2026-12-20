@@ -1,11 +1,13 @@
 # Ship It Shop — Vercel Agent Foundations Certification
 
+**Live demo:** https://vercel-ship-shop-mu.vercel.app · **Admin agent:** https://vercel-ship-shop-mu.vercel.app/admin
+
 A Next.js e-commerce app used as the hands-on project for the [Vercel Agent Foundations Certification](https://ship-sf-agent-foundations-docs.vercel.app/docs). The storefront brand is **Ship It Shop**; the backend it talks to is the Vercel Swag Store API.
 
 The repo has two layers:
 
 1. **A working storefront** — products, search, product pages, cart, promotions, and categories, backed by the live Vercel Swag Store API. There is no local product or cart database; reads happen in Server Components and mutations go through Server Actions, so the deployment-protection secret never reaches the client.
-2. **A workshop scaffold** — the agent and workflow pieces (`lib/agent.ts`, `lib/tools.ts`, `lib/workflows/*`, the `/api/chat*` and `/api/admin/chat` routes) are intentionally left as stubs that return `501`. You implement them as you work through the certification chapters.
+2. **Two AI agents** built on top of it — a shopping agent in the storefront chat and a store-admin agent at `/admin`, both running as durable Vercel Workflows. See [Agents](#agents).
 
 ## Tech stack
 
@@ -60,9 +62,9 @@ app/
     products/[param]/      # /products/:idOrSlug — SSG product detail
   admin/                   # /admin dashboard + /admin/login (demo auth)
   api/
-    chat/route.ts          # customer chat — workshop stub (501)
-    chat/[id]/stream/      # durable-agent stream resume — workshop stub (501)
-    admin/chat/route.ts    # admin agent chat — workshop stub (501)
+    chat/route.ts          # shopping agent — starts a workflow run
+    chat/[id]/stream/      # reconnect to a run after a refresh / dropped connection
+    admin/chat/            # admin agent (admin cookie required) + its stream route
   layout.tsx               # synchronous root layout (keeps routes statically renderable)
 lib/
   api.ts                   # typed fetch wrapper for the Swag Store API (server-only)
@@ -72,11 +74,15 @@ lib/
   cart-actions.ts          # 'use server' cart mutations (revalidateTag('cart'))
   admin-auth.ts            # demo admin auth constants
   admin-actions.ts         # 'use server' admin login/logout
-  agent.ts, tools.ts       # workshop stubs — your agent + its tools
-  workflows/               # workshop stubs — chat / admin-chat / return flows
+  agent.ts, tools.ts       # model config, system prompts, and both agents' tools
+  steps/                   # "use step" functions behind the tools (shop + admin)
+  workflows/               # chat, admin-chat and background return workflows
+  sandbox.ts               # admin Vercel Sandbox: bash + persistent memory file
 components/
   cart-*.tsx               # cart provider, button, and sheet (client)
-  agent-chat.tsx, admin-agent-chat.tsx, ai-elements/   # chat UI (workshop)
+  agent-chat.tsx, admin-agent-chat.tsx, ai-elements/   # chat UIs (AI Elements)
+  chat/                    # generative UI: product cards, details, return card, tool states
+hooks/use-resumable-chat.ts  # useChat + reconnect to the in-flight workflow run
   header, footer, product-*, promo-banner, category-showcase, ...
 ```
 
@@ -92,7 +98,26 @@ Render modes: `/` is **static** (`force-static`, `revalidate = 60`), `/products/
 
 ### Admin
 
-`/admin` is gated behind `/admin/login` with a simple demo cookie set by `lib/admin-actions.ts`. The dashboard hosts the admin agent chat UI, which posts to `/api/admin/chat`. That route — like the customer `/api/chat` routes — is a workshop stub until you complete the corresponding chapter.
+`/admin` is gated behind `/admin/login` with a simple demo cookie set by `lib/admin-actions.ts`. The dashboard hosts the admin agent chat UI, which posts to `/api/admin/chat`. Because the proxy only covers `/admin/*`, the `/api/admin/*` routes re-check the same cookie themselves (`lib/admin-guard.ts`).
+
+## Agents
+
+Both agents go through the Vercel AI Gateway (`lib/agent.ts`), validate tool input with Zod, and report failures honestly instead of inventing results. Every model call and tool call is a durable workflow step, so transient failures are retried and an interrupted run can be resumed.
+
+**Shopping agent** (storefront chat panel)
+- Tools: `searchProducts`, `getAllCategories`, `getProductDetails`, `returnOrder`.
+- Generative UI: product carousel, product detail card (with add to cart), category chips, and a return confirmation card, plus loading, empty and failure states.
+- `returnOrder` files the return in a background workflow (notify customer → authorize refund → file return) and the chat confirms right away. Completed steps are never repeated on retry, and a duplicate return for the same order is refused.
+- Reconnecting after a refresh replays the run's stream without duplicating output.
+
+**Store admin agent** (`/admin`)
+- Read-only tools: `getSupportTickets`, `getReturnsHistory`, `getInventoryStock`, `getSalesAnalytics`, plus catalog search and categories.
+- A Vercel Sandbox `bash` tool does the aggregation and joins (e.g. highest return rates, low-stock top sellers). The sandbox has no network and no secrets; datasets are written into it as JSON files.
+- Persistent memory is a file in the admin sandbox. The route reads it at the start of each conversation and passes it to the agent, which can append notes with `saveMemory`. A missing file is handled as "no memory yet".
+
+Secrets (`BYPASS_SECRET`, the admin password) stay on the server and are redacted from tool results.
+
+**Model note:** both agents use `openai/gpt-4.1-mini`, which works on the AI Gateway free tier. The free tier is limited to about 5 requests per minute per model, so multi-step turns can fail with an error message. Adding AI Gateway credit lifts the limit, and `SHOP_MODEL` / `ADMIN_MODEL` in `lib/agent.ts` can then point to a stronger model.
 
 ## Deployment
 
