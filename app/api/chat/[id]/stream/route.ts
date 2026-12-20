@@ -24,6 +24,9 @@ export async function GET(
 
   try {
     const run = getRun(id);
+    if (!(await run.exists)) {
+      return Response.json({ error: "That conversation could not be found." }, { status: 404 });
+    }
     const stream = run
       .getReadable({ startIndex: 0 })
       .pipeThrough(createModelCallToUIChunkTransform({ ...UI_CHUNK_OPTIONS, uiStartIndex: startIndex }));

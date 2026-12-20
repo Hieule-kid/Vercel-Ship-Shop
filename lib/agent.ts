@@ -1,8 +1,8 @@
 /** Agent config. Plain "provider/model" strings route through Vercel AI Gateway (OIDC, no key in source). */
 
 // Chosen for the AI Gateway free tier; swap in any tool-capable "provider/model" once credit is added.
-export const SHOP_MODEL = "openai/gpt-5-mini";
-export const ADMIN_MODEL = "openai/gpt-5-mini";
+export const SHOP_MODEL = "openai/gpt-4.1-mini";
+export const ADMIN_MODEL = "openai/gpt-4.1-mini";
 
 /** Max model calls per user turn. */
 export const SHOP_MAX_STEPS = 8;

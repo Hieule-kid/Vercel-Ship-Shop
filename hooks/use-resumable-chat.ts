@@ -90,7 +90,12 @@ export function useResumableChat<M extends UIMessage = UIMessage>({
     resume: boot.runId !== null,
   });
 
-  const { messages, status, setMessages, stop } = chat;
+  const { messages, status, setMessages, stop, error } = chat;
+
+  // A failed run can't be resumed; forget it so a refresh doesn't retry it forever.
+  useEffect(() => {
+    if (error) writeRaw(runKey, null);
+  }, [error, runKey]);
 
   // Persist completed messages (never the assistant message still streaming).
   useEffect(() => {

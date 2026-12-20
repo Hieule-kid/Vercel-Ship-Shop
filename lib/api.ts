@@ -29,6 +29,7 @@ const API_BASE_URL =
   process.env.API_BASE_URL?.trim() ||
   "https://vercel-agentic-swag-store-api.vercel.app/api";
 const PROTECTION_BYPASS = process.env.BYPASS_SECRET ?? "";
+const REQUEST_TIMEOUT_MS = 15_000;
 
 const DEFAULT_REVALIDATE = 300; // 5 minutes for read endpoints
 
@@ -105,6 +106,8 @@ async function request<T>(
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    // A hung store API must fail (and be retried by the workflow step), not stall the caller.
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   };
   if (cache) init.cache = cache;
   if (next) init.next = next;
@@ -171,6 +174,8 @@ async function requestWithMeta<T, M>(
     method,
     headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    // A hung store API must fail (and be retried by the workflow step), not stall the caller.
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
   };
   if (cache) init.cache = cache;
   if (next) init.next = next;

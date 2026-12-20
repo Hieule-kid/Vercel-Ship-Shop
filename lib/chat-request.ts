@@ -63,7 +63,7 @@ export async function parseChatMessages(req: Request): Promise<ParsedMessages> {
 
 /** Reject anything that isn't a plausible run id before touching the runtime. */
 export function isValidRunId(id: string): boolean {
-  return /^[A-Za-z0-9_-]{6,128}$/.test(id);
+  return /^wrun_[A-Za-z0-9]{10,64}$/.test(id);
 }
 
 export function parseStartIndex(url: string): number | null {
