@@ -24,8 +24,9 @@ import type {
   Return,
 } from "./types";
 
+// `||` (not `??`) so an empty API_BASE_URL set in the environment still falls back to the default.
 const API_BASE_URL =
-  process.env.API_BASE_URL ??
+  process.env.API_BASE_URL?.trim() ||
   "https://vercel-agentic-swag-store-api.vercel.app/api";
 const PROTECTION_BYPASS = process.env.BYPASS_SECRET ?? "";
 
