@@ -532,3 +532,30 @@ export async function getBackOfficeSales(
     cache: "no-store",
   });
 }
+
+// Agent support
+
+/** Like `getProducts` but also returns pagination meta (total, hasNextPage). */
+export async function getProductsPage(
+  params: GetProductsParams = {},
+): Promise<{ data: Product[]; meta: { pagination: PaginationMeta } }> {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set("page", String(params.page));
+  if (params.limit) qs.set("limit", String(params.limit));
+  if (params.category) qs.set("category", params.category);
+  if (params.search) qs.set("search", params.search);
+  if (params.featured !== undefined)
+    qs.set("featured", params.featured ? "true" : "false");
+
+  const path = qs.toString() ? `/products?${qs}` : "/products";
+  return requestWithMeta<Product[], { pagination: PaginationMeta }>(path, {
+    next: { revalidate: DEFAULT_REVALIDATE, tags: ["products"] },
+  });
+}
+
+/** Polling fallback for a return's latest status/decision. */
+export async function getReturn(id: string): Promise<Return> {
+  return request<Return>(`/returns/${encodeURIComponent(id)}`, {
+    cache: "no-store",
+  });
+}

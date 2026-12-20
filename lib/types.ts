@@ -1,9 +1,6 @@
-export type OrderStatus =
-  | "pending"
-  | "paid"
-  | "shipped"
-  | "delivered"
-  | "cancelled";
+// Matches the store API's Order schema (`paid | fulfilled | cancelled`). Only
+// `fulfilled` orders are eligible for a return.
+export type OrderStatus = "paid" | "fulfilled" | "cancelled";
 export type ReturnStatus = "pending" | "approved" | "rejected" | "processed";
 export type ReturnDecision = "approved" | "rejected" | null;
 

@@ -1,13 +1,38 @@
-/**
- * This is where we'll add a route for resuming a stream for an agent chat.
- *
- * During the workshop you will wire this up in the Workflows chapter.
- *
- * Workshop docs: https://ship-sf-agent-foundations-docs.vercel.app/docs/workflow
- */
+/** Re-attach to a shopping-chat run, replaying its stream from the client's cursor. */
+import { createModelCallToUIChunkTransform } from "@ai-sdk/workflow";
+import { createUIMessageStreamResponse } from "ai";
+import { getRun } from "workflow/api";
+import { UI_CHUNK_OPTIONS, isValidRunId, parseStartIndex } from "@/lib/chat-request";
 
-export const POST = async () =>
-  new Response(
-    "Not implemented yet — finish the Workflows workshop step to enable this route.",
-    { status: 501 },
-  );
+export const maxDuration = 300;
+
+export async function GET(
+  req: Request,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  const { id } = await params;
+  if (!isValidRunId(id)) {
+    return Response.json({ error: "Invalid run id." }, { status: 400 });
+  }
+  const startIndex = parseStartIndex(req.url);
+  if (startIndex === null) {
+    return Response.json(
+      { error: "startIndex must be a non-negative integer." },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const run = getRun(id);
+    const stream = run
+      .getReadable({ startIndex: 0 })
+      .pipeThrough(createModelCallToUIChunkTransform({ ...UI_CHUNK_OPTIONS, uiStartIndex: startIndex }));
+    return createUIMessageStreamResponse({
+      stream,
+      headers: { "x-workflow-run-id": id },
+    });
+  } catch (err) {
+    console.error("[chat] failed to resume run:", err);
+    return Response.json({ error: "That conversation could not be resumed." }, { status: 404 });
+  }
+}
